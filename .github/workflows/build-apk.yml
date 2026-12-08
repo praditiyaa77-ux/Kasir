@@ -41,6 +41,10 @@ jobs:
           npx cap add android
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n    <application#' android/app/src/main/AndroidManifest.xml
           cp native/*.java android/app/src/main/java/id/kasir/toko/
+          # Ikon aplikasi (sama dengan ikon di layar pelanggan)
+          cp -r native/res/mipmap-* android/app/src/main/res/
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          rm -f android/app/src/main/res/mipmap-*/ic_launcher_foreground.png
           npx cap sync android
 
       - name: Build debug APK
