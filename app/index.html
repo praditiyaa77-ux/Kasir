@@ -87,7 +87,7 @@ nav svg.i{width:52px;height:28px;padding:3px 14px}
 #cdw{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;color:#fff;background:radial-gradient(circle at 20% 0,#12916a,#06402f 60%,#042a20);padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);user-select:none;-webkit-user-select:none}
 #cdw small{color:#ffffffb3}
 .chead{display:flex;align-items:center;gap:12px;padding:16px 18px}
-.logo{width:46px;height:46px;border-radius:14px;background:#fff;color:#0b7a5a;display:grid;place-items:center;font-size:24px;font-weight:800;flex:none}
+.logo{width:46px;height:46px;border-radius:12px;flex:none;display:block;box-shadow:0 0 0 2px #ffffffd9,0 2px 8px #0004}
 .chead b{font-size:20px;display:block}.clock{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums;opacity:.85}
 #cd{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 14px 14px;gap:12px}
 .cmid{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;overflow:auto}
@@ -102,6 +102,14 @@ nav svg.i{width:52px;height:28px;padding:3px 14px}
 .cbig{font-size:clamp(40px,13vw,72px);font-weight:800;line-height:1.1}
 .cok{width:92px;height:92px;border-radius:50%;background:#fff;color:#0b7a5a;display:grid;place-items:center;animation:pop .45s cubic-bezier(.3,1.6,.5,1);flex:none}.cok svg.i{width:56px;height:56px;stroke-width:2.8}
 @keyframes pop{from{transform:scale(0)}}
+.cstruk{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.cstruk .hd{display:flex;align-items:center;gap:12px;flex:none}.cstruk .hd .cok{width:56px;height:56px}.cstruk .hd .cok svg.i{width:34px;height:34px}
+.cstruk .hd h2{font-size:22px;margin:0}.cstruk .hd small{font-size:14px}
+.cstruk .citems{flex:1}.cstruk .citems .li:last-child{animation:none}
+.csum{background:#fff;color:#0b5c45;border-radius:22px;padding:12px 18px;flex:none}
+.csum div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;padding:2px 0}
+.csum .kb{border-top:1px dashed #b9d3c8;margin-top:6px;padding-top:8px;font-size:18px;font-weight:700}.csum .kb b{font-size:clamp(28px,8vw,44px);line-height:1.1}
+.cty{text-align:center;font-size:15px;opacity:.9;flex:none}
 @media(orientation:landscape){#cd{flex-direction:row}.ctot{flex-direction:column;justify-content:center;min-width:40%}.chead{padding:10px 18px}}
 </style></head><body>
 <div id="app"></div><div id="modal"></div><div id="toast"></div>
@@ -326,22 +334,29 @@ function restore(){try{const d=JSON.parse($('#bk').value);if(!Array.isArray(d.pr
 const BT=window.Capacitor?.Plugins?.BtLink;
 let last={t:'cart',store:db.store,items:[],total:0},linked=false,role='';
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
-function push(m){last={store:db.store,...m};if(role=='display')return;if($('#cd'))draw(last);if(BT&&linked)BT.send({data:JSON.stringify(last)}).catch(()=>{linked=false})}
+function push(m){last={store:db.store,...m};if(role=='display')return;if($('#cd')){draw(last);if(m.t=='struk')chime(m.time)}if(BT&&linked)BT.send({data:JSON.stringify(last)}).catch(()=>{linked=false})}
 const rows=()=>Object.keys(cart).map(id=>{const p=prod(id);return{n:p.name,q:cart[id],p:p.price}});
 function pushCart(){const items=rows();if(!items.length&&last.t=='struk')return;push({t:'cart',items,total:total()})}
 const _cartBar=cartBar;cartBar=()=>{_cartBar();pushCart()};
 const _closeM=closeM;closeM=()=>{_closeM();pushCart()};
 const _payQris=payQris;payQris=()=>{_payQris();if(db.qris&&valid(db.qris))push({t:'qris',items:rows(),total:total(),qr:dyn(db.qris,total()),name:merchant(db.qris)})};
 const _finish=finish;finish=(m,paid)=>{_finish(m,paid);const s=db.sales.at(-1);push({t:'struk',items:s.items.map(i=>({n:i.n,q:i.q,p:i.p})),total:s.total,paid:s.paid,m:s.m,time:s.t})};
+/* ===== Suara pembayaran berhasil (layar pelanggan) ===== */
+/* HP layar tidak pernah disentuh, jadi WebAudio diblokir autoplay. Pakai suara native (BtLink.chime), WebAudio hanya cadangan. */
+let chimed=0,wac;
+function unlockAudio(){try{wac=wac||new (window.AudioContext||window.webkitAudioContext)();wac.state!='running'&&wac.resume()}catch(e){}}
+['pointerdown','touchstart','keydown'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
+function webChime(){try{unlockAudio();if(!wac||wac.state!='running')return;const t=wac.currentTime;[[880,0],[1318.5,.16],[1760,.32]].forEach(([f,d])=>{const o=wac.createOscillator(),g=wac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.5);o.connect(g);g.connect(wac.destination);o.start(t+d);o.stop(t+d+.55)})}catch(e){}}
+async function chime(id){if(id&&id===chimed)return;chimed=id||Date.now();if(BT?.chime){try{await BT.chime();return}catch(e){}}webChime()}
 let idleT,holdT;
-function draw(d){const el=$('#cd');if(!el)return;clearTimeout(idleT);$('#cst').textContent=d.store;$('#clg').textContent=(d.store||'T').trim().charAt(0).toUpperCase();
+function draw(d){const el=$('#cd');if(!el)return;clearTimeout(idleT);$('#cst').textContent=d.store;
 const list=d.items.map(i=>`<div class="li"><div><b>${esc(i.n)}</b><small>${i.q} x ${rp(i.p)}</small></div><b>${rp(i.q*i.p)}</b></div>`).join('');
 if(d.t=='qris'){const x=qrcode(0,'M');x.addData(d.qr);x.make();el.innerHTML=`<div class="cmid"><h2>Scan untuk bayar</h2><div class="cqr"><img src="${x.createDataURL(6,2)}"><b>${esc(d.name)}</b></div></div><div class="ctot"><span>Total</span><b>${rp(d.total)}</b></div>`}
-else if(d.t=='struk'){el.innerHTML=`<div class="cmid"><div class="cok">${I('check')}</div><h2>Pembayaran berhasil</h2><small>Kembalian</small><div class="cbig">${rp(d.paid-d.total)}</div><p>Total ${rp(d.total)}<br>Bayar (${esc(d.m)}) ${rp(d.paid)}</p><h3>Terima kasih, sampai jumpa lagi!</h3></div>`;idleT=setTimeout(()=>draw(last={t:'cart',store:d.store,items:[],total:0}),20000)}
+else if(d.t=='struk'){const kb=d.paid-d.total;el.innerHTML=`<div class="cstruk"><div class="hd"><div class="cok">${I('check')}</div><div><h2>Pembayaran berhasil</h2><small>${esc(d.m)} · ${sum(d.items,i=>i.q)} item</small></div></div><div class="citems">${list}</div><div class="csum"><div><span>Total</span><b>${rp(d.total)}</b></div><div><span>Bayar (${esc(d.m)})</span><b>${rp(d.paid)}</b></div>${d.m=='Tunai'?`<div class="kb"><span>Kembalian</span><b>${rp(kb)}</b></div>`:''}</div><div class="cty">Terima kasih, sampai jumpa lagi!</div></div>`;idleT=setTimeout(()=>draw(last={t:'cart',store:d.store,items:[],total:0}),20000)}
 else if(!d.items.length)el.innerHTML='<div class="cmid"><h2>Selamat datang</h2><small>Silakan pilih belanjaan Anda</small></div>';
 else{el.innerHTML=`<div class="citems">${list}</div><div class="ctot"><span>Total (${sum(d.items,i=>i.q)} item)</span><b>${rp(d.total)}</b></div>`;const c=el.firstChild;c.scrollTop=c.scrollHeight}}
 /* Tidak ada tombol keluar: tahan nama toko 2 detik */
-function openDisplay(){$('#cdw')?.remove();closeM();const o=document.createElement('div');o.id='cdw';o.innerHTML='<div class="chead" id="chd"><div class="logo" id="clg"></div><div><b id="cst"></b><small id="cds"></small></div><span class="clock" id="clk"></span></div><div id="cd"></div>';document.body.appendChild(o);
+function openDisplay(){$('#cdw')?.remove();closeM();const o=document.createElement('div');o.id='cdw';o.innerHTML='<div class="chead" id="chd"><svg class="logo" id="clgsvg" viewBox="0 0 96 96" aria-label="Kasir Toko"><rect width="96" height="96" rx="22" fill="#0b7a5a"/><path d="M26 14h44v68l-11-7-11 7-11-7-11 7z" fill="#fff"/><path d="M35 32h26M35 44h26M35 56h16" stroke="#0b7a5a" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="64" cy="62" r="3.2" fill="#f5a524"/></svg><div><b id="cst"></b><small id="cds"></small></div><span class="clock" id="clk"></span></div><div id="cd"></div>';document.body.appendChild(o);
 const h=$('#chd'),stop=()=>clearTimeout(holdT);h.onpointerdown=()=>{stop();holdT=setTimeout(askExit,2000)};h.onpointerup=h.onpointercancel=h.onpointerleave=stop;o.oncontextmenu=e=>e.preventDefault();
 const tick=()=>{const c=$('#clk');if(!c)return;c.textContent=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});setTimeout(tick,5000)};tick();draw(last);toast('Untuk keluar: tahan nama toko 2 detik')}
 function askExit(){modal('<h2>Keluar dari layar pelanggan?</h2><div class="two"><button class="btn" onclick="closeM()">Batal</button><button class="btn pri" onclick="closeDisplay()">Keluar</button></div>');$('#modal').style.zIndex=36}
@@ -349,7 +364,7 @@ function closeDisplay(){clearTimeout(idleT);$('#cdw')?.remove();$('#modal').styl
 async function asDisplay(){if(!BT){openDisplay();return}try{await BT.init();await BT.listen();role='display';pref('bt_role','display');openDisplay();$('#cds').textContent='Menunggu HP kasir…'}catch(e){toast(e.message)}}
 async function pick(){if(!BT){toast('Bluetooth hanya tersedia di APK');return}try{const {devices}=await BT.init();modal('<h2>Pilih HP layar</h2><p class="mu">Pasangkan dulu di pengaturan Bluetooth Android.</p>'+devices.map(d=>`<button class="btn w" style="margin-bottom:8px" data-a="${esc(d.address)}" onclick="link(this.dataset.a)">${esc(d.name)}</button>`).join(''))}catch(e){toast(e.message)}}
 async function link(a){closeM();toast('Menghubungkan…');try{await BT.init();await BT.connect({address:a});role='kasir';linked=true;pref('bt_addr',a);pref('bt_role','kasir');push(last);toast('Layar pelanggan terhubung')}catch(e){linked=false;toast(e.message)}}
-BT?.addListener('msg',e=>{try{draw(last=JSON.parse(e.data))}catch(x){}});
+BT?.addListener('msg',e=>{try{const d=JSON.parse(e.data);draw(last=d);if(d.t=='struk')chime(d.time)}catch(x){}});
 BT?.addListener('state',e=>{linked=e.connected;const s=$('#cds');if(s)s.textContent=linked?'':'Terputus, menunggu HP kasir…'});
 const _vAtur=vAtur;vAtur=()=>_vAtur()+`<div class="card"><h3>Layar pelanggan</h3><p class="mu">HP kedua: tekan "Jadikan layar". Lalu HP kasir: tekan "Hubungkan".</p><div class="two"><button class="btn pri" onclick="pick()">Hubungkan</button><button class="btn" onclick="asDisplay()">Jadikan layar</button></div><button class="btn w" style="margin-top:10px" onclick="openDisplay()">Pratinjau tampilan</button></div>`;
 if(BT){if(pref('bt_role')=='display')asDisplay();else if(pref('bt_role')=='kasir')link(pref('bt_addr'))}
