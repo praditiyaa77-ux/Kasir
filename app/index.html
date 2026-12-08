@@ -68,7 +68,7 @@ svg.i{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;
 nav svg.i{width:23px;height:23px;margin-bottom:2px}.ph{color:var(--pr)}.ok svg.i{width:38px;height:38px;stroke-width:2.6}
 /* ===== Tampilan baru ===== */
 .hero{background:linear-gradient(135deg,#0b7a5a,#10a577);color:#fff;border-radius:20px;padding:16px 18px;margin:2px 0 12px;box-shadow:0 8px 22px #0b7a5a40}
-.hero h1{font-size:21px}.hero small{color:#ffffffc9}
+.hero h1{font-size:21px}.brandmark{width:34px;height:34px;border-radius:9px;object-fit:cover;vertical-align:middle;margin-right:8px;background:#fff}.hero small{color:#ffffffc9}
 .hero .sum{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff33}.hero .sum b{font-size:20px}
 .pc{transition:transform .12s;cursor:pointer}.pc:active{transform:scale(.96)}.pc.in{border-color:var(--pr);box-shadow:0 0 0 2px var(--pr)}
 .pc .low{color:var(--bad);font-weight:600}
@@ -170,17 +170,21 @@ function go(t){tab=t;render()}
 function render(){
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
 $('#app').innerHTML={kasir:vKasir,produk:vProduk,laporan:vLaporan,atur:vAtur}[tab]();
+if(tab=='atur'){const a=$('#autoBk');if(a)a.checked=pref('bk_auto')==='1'}
 if(tab=='kasir'){list();cartBar()}}
 
 /* ===== Kasir ===== */
 const today=()=>{const t=new Date().setHours(0,0,0,0);return db.sales.filter(s=>s.t>=t)};
-const vKasir=()=>`<div class="hero"><h1>${esc(db.store)}</h1><small>${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</small><div class="sum"><div><small>Penjualan hari ini</small><b>${rp(sum(today(),s=>s.total))}</b></div><small>${today().length} transaksi</small></div></div>
-<div class="row"><input id="s" placeholder="Cari nama atau kode barang…" value="${esc(q)}" oninput="q=this.value;list()" onkeydown="if(event.key=='Enter')codeAdd(this.value)"><button class="ic" onclick="scan(codeAdd)">${I('bar')}</button></div>
+const vKasir=()=>`<div class="hero"><h1><img class="brandmark" src="logo.png" alt="">${esc(db.store)}</h1><small>${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</small><div class="sum"><div><small>Penjualan hari ini</small><b>${rp(sum(today(),s=>s.total))}</b></div><small>${today().length} transaksi</small></div></div>
+<div class="row"><input id="s" placeholder="Cari nama atau kode barang…" value="${esc(q)}" oninput="q=this.value;list()" onkeydown="if(event.key=='Enter'){event.preventDefault();searchEnter(this.value)}"><button class="ic" onclick="scan(codeAdd)">${I('bar')}</button></div>
 <div id="list" class="grid"></div><div id="cbar"></div>`;
-function list(){const k=q.toLowerCase();const a=db.products.filter(p=>!k||p.name.toLowerCase().includes(k)||p.code.toLowerCase().includes(k));
+function normSearch(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID').trim()}
+function searchProducts(term){const k=normSearch(term);if(!k)return db.products;return db.products.filter(p=>[p.name,p.code,p.sku,p.category,p.brand,p.barcode].some(v=>normSearch(v).includes(k)))}
+function list(){const a=searchProducts(q);
 $('#list').innerHTML=a.length?a.map(p=>`<div class="pc ${p.stock<=0?'out':''} ${cart[p.id]?'in':''}" onclick="add('${p.id}')">${p.img?`<img src="${p.img}">`:'<div class="ph">'+I('box')+'</div>'}<b>${esc(p.name)}</b><span>${rp(p.price)}</span><small class="${p.stock<=p.min?'low':''}">${p.stock<=0?'Habis':'Stok '+p.stock}</small>${cart[p.id]?`<i class="bd">${cart[p.id]}</i>`:''}</div>`).join(''):'<p class="em">Belum ada produk. Tambahkan di tab Produk.</p>'}
 function add(id){const p=prod(id);if(!p)return;if((cart[id]||0)>=p.stock){toast('Stok tidak cukup');return}cart[id]=(cart[id]||0)+1;list();cartBar();beep();navigator.vibrate&&navigator.vibrate(15)}
 let ac;function beep(){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1320;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.07)}catch(e){}}
+function searchEnter(v){const term=String(v||'').trim();if(!term)return;const k=normSearch(term),matches=searchProducts(term);const exact=matches.find(p=>[p.name,p.code,p.sku,p.barcode].some(x=>normSearch(x)===k));if(exact){add(exact.id);q='';const s=$('#s');if(s)s.value='';list();return}if(matches.length===1){add(matches[0].id);q='';const s=$('#s');if(s)s.value='';list();return}if(matches.length>1){toast(`${matches.length} produk ditemukan — pilih dari daftar`);return}toast('Produk tidak ditemukan')}
 function codeAdd(v){v=(v||'').trim();const p=db.products.find(x=>x.code==v);if(p){add(p.id);q='';const s=$('#s');if(s)s.value='';list()}else toast('Kode tidak ditemukan')}
 const total=()=>Object.keys(cart).reduce((a,id)=>a+prod(id).price*cart[id],0);
 function cartBar(){const n=sum(Object.values(cart),x=>x);$('#cbar').innerHTML=n?`<button onclick="cartSheet()"><span>${I('cart')} ${n} item</span><b>${rp(total())}</b></button>`:''}
@@ -249,7 +253,7 @@ function pform(id){const p=id?prod(id):{name:'',code:'',buy:'',price:'',stock:''
 modal(`<h2>${id?'Edit':'Tambah'} produk</h2>
 <div class="photo"><img id="pimg" src="${img}" style="${img?'':'display:none'}"><span id="pph" style="${img?'display:none':''}">${I('cam')} Foto produk</span></div>
 <div class="two" style="margin-bottom:10px"><button class="btn pri" onclick="camera(setPhoto,true)">${I('cam')} Ambil foto</button><label class="btn">Dari galeri<input type="file" accept="image/*" hidden onchange="photo(this)"></label></div>
-${fld('fn','Nama produk',p.name)}
+${fld('fn','Nama produk',p.name)}\n${fld('fcat','Kategori (opsional)',p.category||'')}
 <label class="fl">Kode / barcode</label><div class="row"><input id="fc" value="${esc(p.code)}" placeholder="Kosongkan untuk kode otomatis" oninput="drawBar()"><button class="ic" onclick="scan(v=>{$('#fc').value=v;drawBar()})">${I('bar')}</button></div>
 <svg id="bc"></svg>
 <div class="two">${fld('fb','Harga modal',p.buy,'number')}${fld('fp','Harga jual',p.price,'number')}${fld('fs','Stok',p.stock,'number')}${fld('fm','Batas stok menipis',p.min,'number')}</div>
@@ -275,7 +279,7 @@ function stopCam(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camS
 function savep(id){const g=k=>$('#'+k).value.trim();const n=g('fn'),c=g('fc')||('899'+Date.now().toString().slice(-9));
 if(!n||!(+g('fp')>0)){toast('Nama dan harga jual wajib diisi');return}
 if(db.products.some(x=>x.code==c&&x.id!=id)){toast('Kode sudah dipakai produk lain');return}
-const o={name:n,code:c,buy:+g('fb')||0,price:+g('fp'),stock:+g('fs')||0,min:+g('fm')||0,img};
+const o={name:n,category:g('fcat'),code:c,buy:+g('fb')||0,price:+g('fp'),stock:+g('fs')||0,min:+g('fm')||0,img};
 if(id)Object.assign(prod(id),o);else db.products.push({id:Date.now().toString(36),...o});save();closeM();render()}
 function bar(id){const p=prod(id);modal(`<h2>${esc(p.name)}</h2><svg id="bc"></svg><p class="mu" style="text-align:center">Tempel barcode ini pada barang, lalu scan saat kasir.</p><button class="btn w" onclick="closeM()">Tutup</button>`);try{JsBarcode('#bc',p.code,{format:'CODE128',height:70,fontSize:16})}catch(e){}}
 function del(id){const p=prod(id);modal(`<h2>Hapus produk?</h2><p class="mu">${esc(p.name)} akan dihapus. Riwayat transaksi tetap tersimpan.</p><div class="two"><button class="btn" onclick="closeM()">Batal</button><button class="btn pri" style="background:var(--bad)" onclick="delOk('${id}')">Hapus</button></div>`)}
@@ -304,7 +308,7 @@ function vAtur(){const ok=db.qris&&valid(db.qris);return `<div class="top"><h1>P
 <div class="two"><button class="btn pri" onclick="camera(qrShot)">${I('cam')} Foto QRIS</button><label class="btn">Dari galeri<input type="file" accept="image/*" hidden onchange="qrFile(this)"></label></div>
 <textarea id="qp" rows="3" style="margin-top:10px" placeholder="Atau tempel payload QRIS (diawali 000201…)">${esc(db.qris)}</textarea>
 <button class="btn pri w" onclick="saveQ()">Simpan payload</button></div>
-<div class="card"><h3>Cadangan data</h3><p class="mu">Salin ke tempat aman, lalu tempel di bawah untuk memulihkan.</p><textarea id="bk" rows="2" placeholder="Tempel data cadangan di sini"></textarea><div class="two"><button class="btn" onclick="navigator.clipboard.writeText(JSON.stringify(db)).then(()=>toast('Cadangan disalin'),()=>toast('Gagal menyalin'))">Salin cadangan</button><button class="btn" onclick="restore()">Pulihkan</button></div></div>`}
+<div class="card"><h3>Backup & pemulihan data</h3><p class="mu">JSON berisi produk, stok, transaksi, QRIS, dan pengaturan. Simpan di Documents agar tersedia di luar data aplikasi.</p><button class="btn pri w" onclick="backupNow()">Download backup + kirim Telegram</button><div class="two"><label class="btn" style="text-align:center">Pilih file JSON<input type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></label><button class="btn" onclick="restore()">Pulihkan dari teks</button></div><textarea id="bk" rows="2" placeholder="Atau tempel isi JSON di sini"></textarea><label class="fl" style="margin-top:8px"><input id="autoBk" type="checkbox" style="width:auto" onchange="toggleAutoBackup(this.checked)"> Backup otomatis setiap 2 jam saat aplikasi aktif</label><small id="bkStatus" style="margin-top:8px">Status: ${esc(pref('bk_status')||'Belum ada backup')}</small><button class="btn w" onclick="navigator.clipboard.writeText(JSON.stringify(db,null,2)).then(()=>toast('JSON disalin'),()=>toast('Gagal menyalin'))">Salin JSON</button></div>`}
 function saveQ(raw){const v=clean(raw??$('#qp').value);if(!v){toast('Payload QRIS tidak valid, pastikan disalin utuh');return false}db.qris=v;save();render();toast('QRIS disimpan');return true}
 function readQr(m){
 const W=m.naturalWidth,H=m.naturalHeight,S=Math.min(W,H),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
@@ -329,7 +333,7 @@ m.onload=()=>{toast('Membaca QR…');setTimeout(()=>{let data='';try{data=readQr
 if(!data){toast('QR tidak terbaca, coba foto lebih jelas');return}
 if(!saveQ(data)){$('#qp').value=data;toast('QR terbaca, tetapi bukan QRIS yang valid')}},50)};
 m.src=url}
-function restore(){try{const d=JSON.parse($('#bk').value);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;db=Object.assign(db,d);save();render();toast('Data dipulihkan')}catch(e){toast('Data cadangan tidak valid')}}
+function restore(){try{applyBackup($('#bk').value)}catch(e){toast('Data cadangan tidak valid')}}
 /* ===== Layar pelanggan (Bluetooth) ===== */
 const BT=window.Capacitor?.Plugins?.BtLink;
 let last={t:'cart',store:db.store,items:[],total:0},linked=false,role='';
@@ -340,7 +344,7 @@ function pushCart(){const items=rows();if(!items.length&&last.t=='struk')return;
 const _cartBar=cartBar;cartBar=()=>{_cartBar();pushCart()};
 const _closeM=closeM;closeM=()=>{_closeM();pushCart()};
 const _payQris=payQris;payQris=()=>{_payQris();if(db.qris&&valid(db.qris))push({t:'qris',items:rows(),total:total(),qr:dyn(db.qris,total()),name:merchant(db.qris)})};
-const _finish=finish;finish=(m,paid)=>{_finish(m,paid);const s=db.sales.at(-1);push({t:'struk',items:s.items.map(i=>({n:i.n,q:i.q,p:i.p})),total:s.total,paid:s.paid,m:s.m,time:s.t})};
+const _finish=finish;finish=(m,paid)=>{_finish(m,paid);const s=db.sales.at(-1);push({t:'struk',items:s.items.map(i=>({n:i.n,q:i.q,p:i.p})),total:s.total,paid:s.paid,m:s.m,time:s.t,id:s.id,store:db.store})};
 /* ===== Suara pembayaran berhasil (layar pelanggan) ===== */
 /* HP layar tidak pernah disentuh, jadi WebAudio diblokir autoplay. Pakai suara native (BtLink.chime), WebAudio hanya cadangan. */
 let chimed=0,wac;
@@ -352,11 +356,11 @@ let idleT,holdT;
 function draw(d){const el=$('#cd');if(!el)return;clearTimeout(idleT);$('#cst').textContent=d.store;
 const list=d.items.map(i=>`<div class="li"><div><b>${esc(i.n)}</b><small>${i.q} x ${rp(i.p)}</small></div><b>${rp(i.q*i.p)}</b></div>`).join('');
 if(d.t=='qris'){const x=qrcode(0,'M');x.addData(d.qr);x.make();el.innerHTML=`<div class="cmid"><h2>Scan untuk bayar</h2><div class="cqr"><img src="${x.createDataURL(6,2)}"><b>${esc(d.name)}</b></div></div><div class="ctot"><span>Total</span><b>${rp(d.total)}</b></div>`}
-else if(d.t=='struk'){const kb=d.paid-d.total;el.innerHTML=`<div class="cstruk"><div class="hd"><div class="cok">${I('check')}</div><div><h2>Pembayaran berhasil</h2><small>${esc(d.m)} · ${sum(d.items,i=>i.q)} item</small></div></div><div class="citems">${list}</div><div class="csum"><div><span>Total</span><b>${rp(d.total)}</b></div><div><span>Bayar (${esc(d.m)})</span><b>${rp(d.paid)}</b></div>${d.m=='Tunai'?`<div class="kb"><span>Kembalian</span><b>${rp(kb)}</b></div>`:''}</div><div class="cty">Terima kasih, sampai jumpa lagi!</div></div>`;idleT=setTimeout(()=>draw(last={t:'cart',store:d.store,items:[],total:0}),20000)}
+else if(d.t=='struk'){const kb=d.paid-d.total;el.innerHTML=`<div class="cstruk"><div class="hd"><div class="cok">${I('check')}</div><div><h2>Pembayaran berhasil</h2><small>No. ${esc(d.id||"-")} · ${new Date(d.time||Date.now()).toLocaleString("id-ID")} · ${esc(d.m)} · ${sum(d.items,i=>i.q)} item</small></div></div><div class="citems">${list}</div><div class="csum"><div><span>Total</span><b>${rp(d.total)}</b></div><div><span>Bayar (${esc(d.m)})</span><b>${rp(d.paid)}</b></div>${d.m=='Tunai'?`<div class="kb"><span>Kembalian</span><b>${rp(kb)}</b></div>`:''}</div><div class="cty">Terima kasih, sampai jumpa lagi!</div></div>`;idleT=setTimeout(()=>draw(last={t:'cart',store:d.store,items:[],total:0}),20000)}
 else if(!d.items.length)el.innerHTML='<div class="cmid"><h2>Selamat datang</h2><small>Silakan pilih belanjaan Anda</small></div>';
 else{el.innerHTML=`<div class="citems">${list}</div><div class="ctot"><span>Total (${sum(d.items,i=>i.q)} item)</span><b>${rp(d.total)}</b></div>`;const c=el.firstChild;c.scrollTop=c.scrollHeight}}
 /* Tidak ada tombol keluar: tahan nama toko 2 detik */
-function openDisplay(){$('#cdw')?.remove();closeM();const o=document.createElement('div');o.id='cdw';o.innerHTML='<div class="chead" id="chd"><svg class="logo" id="clgsvg" viewBox="0 0 96 96" aria-label="Kasir Toko"><rect width="96" height="96" rx="22" fill="#0b7a5a"/><path d="M26 14h44v68l-11-7-11 7-11-7-11 7z" fill="#fff"/><path d="M35 32h26M35 44h26M35 56h16" stroke="#0b7a5a" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="64" cy="62" r="3.2" fill="#f5a524"/></svg><div><b id="cst"></b><small id="cds"></small></div><span class="clock" id="clk"></span></div><div id="cd"></div>';document.body.appendChild(o);
+function openDisplay(){$('#cdw')?.remove();closeM();const o=document.createElement('div');o.id='cdw';o.innerHTML='<div class="chead" id="chd"><img class="logo" src="logo.png" alt="Logo toko"><div><b id="cst"></b><small id="cds"></small></div><span class="clock" id="clk"></span></div><div id="cd"></div>';document.body.appendChild(o);
 const h=$('#chd'),stop=()=>clearTimeout(holdT);h.onpointerdown=()=>{stop();holdT=setTimeout(askExit,2000)};h.onpointerup=h.onpointercancel=h.onpointerleave=stop;o.oncontextmenu=e=>e.preventDefault();
 const tick=()=>{const c=$('#clk');if(!c)return;c.textContent=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});setTimeout(tick,5000)};tick();draw(last);toast('Untuk keluar: tahan nama toko 2 detik')}
 function askExit(){modal('<h2>Keluar dari layar pelanggan?</h2><div class="two"><button class="btn" onclick="closeM()">Batal</button><button class="btn pri" onclick="closeDisplay()">Keluar</button></div>');$('#modal').style.zIndex=36}
@@ -390,6 +394,37 @@ if(!token||!chat){toast('Token dan Chat ID wajib diisi');return}
 try{await tgApi(token,'sendMessage',{chat_id:chat,text:`✅ ${db.store} terhubung. Transaksi akan dikirim ke sini.`});pref('tg_cfg',JSON.stringify({token,chat}));render();toast('Tersambung, cek Telegram');tgFlush()}catch(e){toast('Gagal: '+e.message)}}
 const _vAturTg=vAtur;vAtur=()=>{const c=tgCfg(),n=tgQ().length;return _vAturTg()+`<div class="card"><h3>Notifikasi Telegram</h3><p class="mu">${c.token?'Aktif'+(n?` – ${n} pesan menunggu terkirim`:''):'Kirim tiap transaksi ke Telegram pemilik. Perlu internet.'}</p><input id="tgt" type="password" placeholder="Token bot dari @BotFather" value="${esc(c.token||'')}"><input id="tgc" placeholder="Chat ID" value="${esc(c.chat||'')}"><div class="two"><button class="btn" onclick="tgFind()">Cari Chat ID</button><button class="btn pri" onclick="tgSave()">Simpan &amp; tes</button></div></div>`};
 addEventListener('online',tgFlush);setInterval(tgFlush,60000);tgFlush();
+
+
+/* ===== Backup JSON ke storage + Telegram ===== */
+function backupPayload(){return JSON.stringify({format:'kasir-toko-backup',version:2,createdAt:new Date().toISOString(),data:db},null,2)}
+function backupName(){return 'kasir-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'}
+async function saveBackupFile(content,name){
+ const P=window.Capacitor?.Plugins,FS=P?.Filesystem,Dir=P?.Filesystem?.Directory;
+ if(FS){try{await FS.mkdir({path:'KasirToko',directory:Dir.Documents,recursive:true})}catch(e){}
+ const r=await FS.writeFile({path:'KasirToko/'+name,data:content,directory:Dir.Documents,encoding:'utf8',recursive:true});return r.uri||'Documents/KasirToko/'+name}
+ const blob=new Blob([content],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return 'Folder Download'
+}
+async function sendBackupTelegram(content,name){
+ const c=tgCfg();if(!c.token||!c.chat)throw new Error('Telegram belum dikonfigurasi');
+ const form=new FormData();form.append('chat_id',c.chat);form.append('document',new Blob([content],{type:'application/json'}),name);form.append('caption',`Backup data ${db.store} · ${new Date().toLocaleString('id-ID')}`);
+ const r=await fetch(`https://api.telegram.org/bot${c.token}/sendDocument`,{method:'POST',body:form,signal:AbortSignal.timeout(30000)});const j=await r.json();if(!j.ok)throw new Error(j.description||'Telegram gagal');return j.result
+}
+async function backupNow(auto=false){
+ const content=backupPayload(),name=backupName();let local='Belum tersimpan',tg='Menunggu';
+ try{local=await saveBackupFile(content,name)}catch(e){console.error(e);local='Gagal: '+e.message}
+ try{await sendBackupTelegram(content,name);tg='Terkirim'}catch(e){console.error(e);tg='Gagal: '+e.message}
+ const status=`${new Date().toLocaleString('id-ID')} · Storage: ${local} · Telegram: ${tg}`;
+ pref('bk_status',status);pref('bk_last',String(Date.now()));const st=$('#bkStatus');if(st)st.textContent='Status: '+status;
+ if(!auto)toast((local.startsWith('Gagal')?'Gagal menyimpan lokal. ':'')+(tg==='Terkirim'?'Backup tersimpan & terkirim ke Telegram':`Backup lokal dibuat; Telegram ${tg}`));
+ return {local,tg}
+}
+async function restoreFile(input){const f=input.files?.[0];input.value='';if(!f)return;try{applyBackup(await f.text())}catch(e){toast('File backup tidak valid')}}
+function applyBackup(raw){const parsed=JSON.parse(raw),d=parsed.data||parsed;if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw new Error('Format backup tidak cocok');db=Object.assign({store:'Toko Saya',qris:'',products:[],sales:[]},d);save();render();toast('Data berhasil dipulihkan')}
+function toggleAutoBackup(on){pref('bk_auto',on?'1':'0');if(on&&!pref('bk_last'))pref('bk_last',String(Date.now()));toast(on?'Backup otomatis aktif (saat aplikasi berjalan)':'Backup otomatis dimatikan')}
+let autoBkBusy=false;
+async function autoBackupCheck(){if(pref('bk_auto')!=='1'||autoBkBusy||document.hidden)return;const last=Number(pref('bk_last')||0);if(Date.now()-last<2*60*60*1000)return;autoBkBusy=true;try{await backupNow(true)}finally{autoBkBusy=false}}
+setInterval(autoBackupCheck,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoBackupCheck()});
 
 document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=I(e.dataset.i));
 render();
