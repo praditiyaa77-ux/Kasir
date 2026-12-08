@@ -39,7 +39,7 @@ jobs:
       - name: Create Android project
         run: |
           npx cap add android
-          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n    <application#' android/app/src/main/AndroidManifest.xml
           cp native/*.java android/app/src/main/java/id/kasir/toko/
           npx cap sync android
 
