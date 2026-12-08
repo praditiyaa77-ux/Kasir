@@ -4,7 +4,11 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.*;
 import android.os.Build;
+import android.view.Window;
 import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
 import java.io.*;
@@ -39,7 +43,7 @@ public class BtLinkPlugin extends Plugin {
     @PluginMethod public void listen(PluginCall call) {
         close();
         final int me = session;
-        getActivity().runOnUiThread(() -> getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        fullscreen(true);
         try { server = adapter().listenUsingRfcommWithServiceRecord("KasirDisplay", ID); }
         catch (Exception e) { call.reject(e.getMessage()); return; }
         final BluetoothServerSocket s = server;
@@ -87,8 +91,23 @@ public class BtLinkPlugin extends Plugin {
 
     @PluginMethod public void stop(PluginCall call) {
         close();
-        getActivity().runOnUiThread(() -> getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        fullscreen(false);
         call.resolve();
+    }
+
+    private void fullscreen(boolean on) {
+        getActivity().runOnUiThread(() -> {
+            Window w = getActivity().getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            if (on) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsetsCompat.Type.systemBars());
+            } else {
+                w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                c.show(WindowInsetsCompat.Type.systemBars());
+            }
+        });
     }
 
     private void close() {
