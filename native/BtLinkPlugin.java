@@ -3,6 +3,9 @@ package id.kasir.toko;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.*;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.os.Build;
 import android.view.Window;
 import android.view.WindowManager;
@@ -87,6 +90,46 @@ public class BtLinkPlugin extends Plugin {
             try { s.getOutputStream().write(data.getBytes(StandardCharsets.UTF_8)); call.resolve(); }
             catch (Exception e) { call.reject("Tidak terhubung"); }
         });
+    }
+
+
+    // Nada "ding-ding-ding" pembayaran berhasil, dibuat native supaya tetap bunyi
+    // walau layar pelanggan tidak pernah disentuh (WebView memblokir audio tanpa interaksi).
+    @PluginMethod public void chime(PluginCall call) {
+        new Thread(() -> {
+            AudioTrack t = null;
+            try {
+                final int rate = 44100;
+                final double[][] notes = { { 880.0, 0.00 }, { 1318.5, 0.16 }, { 1760.0, 0.32 } };
+                final int n = (int) (rate * 0.95);
+                short[] pcm = new short[n];
+                for (double[] note : notes) {
+                    int start = (int) (note[1] * rate), len = (int) (rate * 0.5);
+                    for (int i = 0; i < len && start + i < n; i++) {
+                        double e = Math.min(1.0, i / (rate * 0.01)) * Math.exp(-5.0 * i / len);
+                        int v = pcm[start + i] + (int) (Math.sin(2 * Math.PI * note[0] * i / rate) * e * 9000);
+                        pcm[start + i] = (short) Math.max(-32768, Math.min(32767, v));
+                    }
+                }
+                t = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC).build();
+                t.write(pcm, 0, pcm.length);
+                t.play();
+                call.resolve();
+                Thread.sleep(1100);
+            } catch (Exception e) {
+                call.reject("Suara gagal: " + e.getMessage());
+            } finally {
+                if (t != null) t.release();
+            }
+        }).start();
     }
 
     @PluginMethod public void stop(PluginCall call) {
