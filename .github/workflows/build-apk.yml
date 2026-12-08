@@ -28,11 +28,12 @@ jobs:
           mkdir -p www/lib
           cp app/index.html www/index.html
           B=https://cdnjs.cloudflare.com/ajax/libs
-          curl -fsSL $B/jsQR/1.4.0/jsQR.min.js -o www/lib/jsQR.min.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js -o www/lib/jsQR.js
           curl -fsSL $B/qrcode-generator/1.4.4/qrcode.min.js -o www/lib/qrcode.min.js
           curl -fsSL $B/jsbarcode/3.11.6/JsBarcode.all.min.js -o www/lib/JsBarcode.all.min.js
           curl -fsSL https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js -o www/lib/zxing.min.js
           sed -i 's#https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js#lib/zxing.min.js#' www/index.html
+          sed -i 's#https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js#lib/jsQR.js#' www/index.html
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/[^"]*/#lib/#g' www/index.html
 
       - name: Create Android project
