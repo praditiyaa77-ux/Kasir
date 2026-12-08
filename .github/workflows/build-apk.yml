@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p www/lib
           cp app/index.html www/index.html
+          cp app/logo.png www/logo.png
           B=https://cdnjs.cloudflare.com/ajax/libs
           curl -fsSL https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js -o www/lib/jsQR.js
           curl -fsSL $B/qrcode-generator/1.4.4/qrcode.min.js -o www/lib/qrcode.min.js
